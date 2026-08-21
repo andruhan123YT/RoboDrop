@@ -34,13 +34,14 @@ Portable: extract and run `INSTALL.cmd`.
 
 ## Build from source
 
+Requires Visual Studio 2019+ or [Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" workload.
+
 ```cmd
-build_dll.cmd
-build_exe.cmd
-INSTALL.cmd
+build.cmd
+regsvr32 RoboDropShell.dll
 ```
 
-Needs Visual Studio C++ tools and .NET 4.0 (comes with Windows).
+Compiles both the C# executable and C++ shell extension.
 
 ## Uninstall
 
