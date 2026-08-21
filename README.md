@@ -1,0 +1,51 @@
+# RoboDrop
+
+![Demo](demo.gif)
+
+Move 40,000 files between drives in 30 seconds instead of 4 minutes.
+
+Right-drag folders and files, pick **Move here (RoboDrop)** or **Copy here (RoboDrop)** from the context menu. Same gesture you already use.
+
+## How it works
+
+Explorer's copy engine doesn't parallelize. RoboDrop wraps `robocopy /MT` (the tool Windows admins use for bulk transfers) in a progress window with the same drag-and-drop UX.
+
+**Measured on NVMe → NVMe:**
+
+| Files | Size | Explorer | RoboDrop | 
+|-------|------|----------|----------|
+| 40,000 | 1.3 GB | 255s | 33s |
+| 12,000 | 3.0 GB | 89s | 12s |
+| 8 | 3.0 GB | 4s | 5s |
+
+Speed gain comes from file count. Large files hit the disk either way.
+
+## When to use it
+
+**Between drives:** 7-8x faster on many small files.  
+**Same drive (move):** Instant for both — RoboDrop detects this and uses direct rename.  
+**Few large files:** No difference.
+
+## Install
+
+Grab the installer or portable `.zip` from [Releases](../../releases).
+
+Portable: extract and run `INSTALL.cmd`.
+
+## Build from source
+
+```cmd
+build_dll.cmd
+build_exe.cmd
+INSTALL.cmd
+```
+
+Needs Visual Studio C++ tools and .NET 4.0 (comes with Windows).
+
+## Uninstall
+
+`UNINSTALL.cmd` or use Windows Settings.
+
+## License
+
+Apache 2.0
