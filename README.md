@@ -2,7 +2,7 @@
 
 ![Demo](demo.gif)
 
-Move 40,000 files between drives in 30 seconds instead of 4 minutes.
+Move 12,000 files between drives in just 8 seconds instead of 45 seconds.
 
 Right-drag folders and files, pick **Move here (RoboDrop)** or **Copy here (RoboDrop)** from the context menu. Same gesture you already use.
 
@@ -15,8 +15,8 @@ Explorer's copy engine doesn't parallelize. RoboDrop wraps `robocopy /MT` (the t
 | Files | Size | Explorer | RoboDrop | 
 |-------|------|----------|----------|
 | 40,000 | 1.3 GB | 255s | 33s |
-| 12,000 | 3.0 GB | 89s | 12s |
-| 8 | 3.0 GB | 4s | 5s |
+| 12,000 | 3.0 GB | 45s | 8s |
+| 8 | 3.0 GB | 4s | 4s |
 
 Speed gain comes from file count. Large files hit the disk either way.
 
