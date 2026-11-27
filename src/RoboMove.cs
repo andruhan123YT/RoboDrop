@@ -447,7 +447,19 @@ namespace RoboDrop
         Button _btnCancel, _btnSettings;
         Thread _worker;
         volatile bool _cancel;
-        Process _proc;
+        volatile Process _proc;
+        long _jobBaseBytes;
+        long _shownBytes;
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct IoCounters
+        {
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount;
+            public ulong ReadTransferCount, WriteTransferCount, OtherTransferCount;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetProcessIoCounters(IntPtr process, out IoCounters counters);
 
         long _totalFiles, _totalBytes;
         long _doneFiles, _doneBytes;
@@ -727,6 +739,7 @@ namespace RoboDrop
             psi.RedirectStandardError = true;
             try { psi.StandardOutputEncoding = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); }
             catch { }
+            Interlocked.Exchange(ref _jobBaseBytes, Interlocked.Read(ref _doneBytes));
             _proc = new Process();
             _proc.StartInfo = psi;
             _proc.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { ParseLine(e.Data); };
@@ -994,12 +1007,30 @@ namespace RoboDrop
             return string.Format("{0}:{1:00}", ts.Minutes, ts.Seconds);
         }
 
+        // robocopy prints a file only after it finishes, so a single large file
+        // shows zero progress for minutes. Its read counter moves in real time.
+        long LiveBytes()
+        {
+            Process p = _proc;
+            if (p == null) return 0;
+            try
+            {
+                IoCounters io;
+                if (!GetProcessIoCounters(p.Handle, out io)) return 0;
+                return Interlocked.Read(ref _jobBaseBytes) + (long)io.ReadTransferCount;
+            }
+            catch { return 0; }
+        }
+
         void RefreshUi()
         {
             if (_totalFiles <= 0) return;
 
             long df = Interlocked.Read(ref _doneFiles);
-            long db = Interlocked.Read(ref _doneBytes);
+            long db = Math.Max(Interlocked.Read(ref _doneBytes), LiveBytes());
+            if (db > _totalBytes) db = _totalBytes;
+            if (db < _shownBytes) db = _shownBytes;
+            _shownBytes = db;
             if (df > _totalFiles) df = _totalFiles;
 
             double frac = _totalBytes > 0
