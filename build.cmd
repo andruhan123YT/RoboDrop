@@ -41,7 +41,7 @@ if errorlevel 1 (
 echo     RoboMove.exe created
 
 echo [2/2] Compiling C++ shell extension...
-cl /nologo /LD /O2 /EHsc src\RoboDropShell.cpp shell32.lib ole32.lib advapi32.lib /link /DEF:src\RoboDropShell.def /OUT:RoboDropShell.dll
+cl /nologo /LD /O2 /EHsc src\RoboDropShell.cpp shell32.lib ole32.lib advapi32.lib user32.lib /link /DEF:src\RoboDropShell.def /OUT:RoboDropShell.dll
 if errorlevel 1 (
     echo ERROR: C++ compilation failed
     pause
