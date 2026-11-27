@@ -290,7 +290,11 @@ namespace RoboDrop
             List<string> src = new List<string>();
             int mode = 0; // 0=none 1=dst 2=src
 
-            foreach (string a in args)
+            // The shell extension sends "D:\" for a drive-root drop target. The CRT
+            // argv rules read \" as an escaped quote and glue the rest of the line
+            // into one argument, so parse the raw command line instead.
+            List<string> argv = SplitCommandLine(Environment.CommandLine);
+            foreach (string a in argv)
             {
                 if (a == "--dst") { mode = 1; continue; }
                 if (a == "--src") { mode = 2; continue; }
@@ -300,10 +304,16 @@ namespace RoboDrop
                 else if (mode == 2) { src.Add(a); }
             }
 
-            if (string.IsNullOrEmpty(dst) || src.Count == 0)
+            if (argv.Count == 0)
             {
                 Application.Run(new SettingsForm());
                 return 0;
+            }
+            if (string.IsNullOrEmpty(dst) || src.Count == 0)
+            {
+                MessageBox.Show("Could not read source and destination from the command line:\n\n" +
+                    Environment.CommandLine, "RoboDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 2;
             }
 
             bool sameDrive = false;
@@ -382,6 +392,36 @@ namespace RoboDrop
             MainForm f = new MainForm(src, dst, move, useFastPath);
             Application.Run(f);
             return f.ExitStatus;
+        }
+
+        // Windows paths cannot contain '"', so a quoted token simply runs to the
+        // next quote and backslashes are always literal. The first token (exe) is dropped.
+        static List<string> SplitCommandLine(string cmd)
+        {
+            List<string> tokens = new List<string>();
+            int i = 0, n = cmd.Length;
+            while (i < n)
+            {
+                while (i < n && char.IsWhiteSpace(cmd[i])) i++;
+                if (i >= n) break;
+                int end;
+                if (cmd[i] == '"')
+                {
+                    end = cmd.IndexOf('"', i + 1);
+                    if (end < 0) end = n;
+                    tokens.Add(cmd.Substring(i + 1, end - i - 1));
+                    i = end + 1;
+                }
+                else
+                {
+                    end = i;
+                    while (end < n && !char.IsWhiteSpace(cmd[end])) end++;
+                    tokens.Add(cmd.Substring(i, end - i));
+                    i = end;
+                }
+            }
+            if (tokens.Count > 0) tokens.RemoveAt(0);
+            return tokens;
         }
     }
 
@@ -623,6 +663,8 @@ namespace RoboDrop
                     _conflict = c;
                 }
 
+                if (!_fastMove && !ConfirmFreeSpace()) { Done(null, 1); return; }
+
                 Invoke((MethodInvoker)delegate
                 {
                     _bar.Style = ProgressBarStyle.Continuous;
@@ -667,8 +709,8 @@ namespace RoboDrop
         void RunRobocopy(Job j)
         {
             StringBuilder a = new StringBuilder();
-            a.Append('"').Append(j.SrcDir).Append('"').Append(' ');
-            a.Append('"').Append(j.DstDir.TrimEnd('\\')).Append('"').Append(' ');
+            a.Append(RoboArg(j.SrcDir)).Append(' ');
+            a.Append(RoboArg(j.DstDir.TrimEnd('\\'))).Append(' ');
             if (j.FileName != null) a.Append('"').Append(j.FileName).Append('"').Append(' ');
             else a.Append("/E ");
 
@@ -712,6 +754,39 @@ namespace RoboDrop
             }
 
             _proc = null;
+        }
+
+        // "D:" alone is drive-relative and "D:\" breaks quoting; robocopy wants "D:\\".
+        static string RoboArg(string path)
+        {
+            if (path.EndsWith(":")) path += "\\";
+            if (path.EndsWith("\\")) path += "\\";
+            return "\"" + path + "\"";
+        }
+
+        bool ConfirmFreeSpace()
+        {
+            string root;
+            long free;
+            try
+            {
+                root = Path.GetPathRoot(Path.GetFullPath(_dst));
+                free = new DriveInfo(root).AvailableFreeSpace;
+            }
+            catch { return true; } // UNC or unknown volume: let robocopy report it
+            if (_totalBytes <= free) return true;
+
+            bool go = false;
+            Invoke((MethodInvoker)delegate
+            {
+                go = MessageBox.Show(this, string.Format(
+                        "Not enough free space on {0}\n\nNeeded: {1}\nFree: {2}\n\n" +
+                        "The transfer will fail when the disk fills up. Continue anyway?",
+                        root, Human(_totalBytes), Human(free)),
+                    "RoboDrop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            });
+            return go;
         }
 
         List<MoveItem> EnumerateDirectory(string srcDir, string dstDir)
